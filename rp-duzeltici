@@ -1,0 +1,75 @@
+import json
+import os
+import urllib.request
+
+CONFIG_FILE = "config.json"
+CURRENT_VERSION = "1.0.0"
+UPDATE_URL = "https://ornek-sunucu.com/version.json"  # Kendi sürüm dosyanın URL'si
+
+DEFAULT_CONFIG = {
+    "auto_update": True,
+    "normal_enabled": True,   # Normal mod / normal API
+    "ai_enabled": True,       # AI özelliği / AI API
+}
+
+
+def load_config() -> dict:
+    if not os.path.exists(CONFIG_FILE):
+        save_config(DEFAULT_CONFIG)
+        return DEFAULT_CONFIG.copy()
+    with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    for k, v in DEFAULT_CONFIG.items():
+        data.setdefault(k, v)
+    return data
+
+
+def save_config(cfg: dict) -> None:
+    with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2, ensure_ascii=False)
+
+
+def set_option(cfg: dict, key: str, enabled: bool) -> dict:
+    if key in cfg and isinstance(cfg[key], bool):
+        cfg[key] = enabled
+        save_config(cfg)
+    return cfg
+
+
+def check_for_update(cfg: dict) -> None:
+    if not cfg.get("auto_update", True):
+        print("Otomatik güncelleme kapalı.")
+        return
+    try:
+        with urllib.request.urlopen(UPDATE_URL, timeout=5) as resp:
+            remote = json.loads(resp.read().decode("utf-8"))
+            latest = remote.get("version", CURRENT_VERSION)
+            if latest != CURRENT_VERSION:
+                print(f"Yeni sürüm bulundu: {latest} (Mevcut: {CURRENT_VERSION})")
+            else:
+                print(f"Uygulama güncel ({CURRENT_VERSION}).")
+    except Exception as e:
+        print(f"Güncelleme kontrolü yapılamadı: {e}")
+
+
+def run_app() -> None:
+    cfg = load_config()
+    check_for_update(cfg)
+
+    # Örnek: Normal ve AI seçeneklerini kapatma
+    cfg = set_option(cfg, "normal_enabled", False)
+    cfg = set_option(cfg, "ai_enabled", False)
+
+    if cfg["normal_enabled"]:
+        print("Normal özellik çalışıyor.")
+    else:
+        print("Normal özellik kapalı.")
+
+    if cfg["ai_enabled"]:
+        print("AI özelliği çalışıyor.")
+    else:
+        print("AI özelliği kapalı.")
+
+
+if __name__ == "__main__":
+    run_app()
